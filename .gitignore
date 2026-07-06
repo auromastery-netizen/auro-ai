@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Local config with secrets
+jarvis.toml
+.env
+
+# Model caches
+*.onnx
+.models/
+
+# Vault content is yours — commit the seed notes, ignore private journals
+vault/Private/
+
+# OS
+.DS_Store
