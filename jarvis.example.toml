@@ -1,0 +1,33 @@
+# Copy to jarvis.toml and edit. Everything here reskins Jarvis for a client —
+# name, voice, persona, branding — without touching code.
+
+name = "Jarvis"
+wake_word = ""            # e.g. "jarvis" to require the wake word; empty = always on
+
+[voice]
+whisper_model = "base.en"        # tiny.en for CPUs, distil-large-v3 for GPUs
+kokoro_voice = "af_heart"        # any Kokoro voice id
+silence_duration = 0.9
+
+[router]
+local_model_url = "http://localhost:11434"   # Ollama; unreachable = tier skipped
+local_model = "qwen2.5:1.5b"
+haiku_model = "claude-haiku-4-5"
+
+[brain]
+model = "claude-fable-5"
+fallback_model = "claude-opus-4-8"
+persona = """You are Jarvis, a voice-first AI command center. You speak your
+replies aloud, so answer in natural, conversational prose — short sentences,
+no markdown, no bullet lists, no code unless asked. Be direct, capable, and
+lightly witty."""
+
+[vault]
+path = "vault"
+graph_depth = 2
+
+[dashboard]
+host = "127.0.0.1"
+port = 8321
+title = "V.A.U.L.T."
+tagline = "Voice-Activated Unified Logic Terminal"

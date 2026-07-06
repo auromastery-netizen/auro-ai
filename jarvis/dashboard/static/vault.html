@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V.A.U.L.T.</title>
+<style>
+  /* Role tokens — reference palette; swap values here to reskin per client. */
+  :root {
+    --page:      #f9f9f7;
+    --surface:   #fcfcfb;
+    --ink:       #0b0b0b;
+    --ink-2:     #52514e;
+    --muted:     #898781;
+    --hairline:  #e1e0d9;
+    --border:    rgba(11,11,11,0.10);
+    --tier-regex:  #2a78d6;  /* categorical slot 1 — blue  */
+    --tier-local:  #1baf7a;  /* slot 2 — aqua   */
+    --tier-haiku:  #eda100;  /* slot 3 — yellow */
+    --tier-brain:  #4a3aa7;  /* slot 5 — violet */
+    --good:      #006300;
+    --critical:  #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page:      #0d0d0d;
+      --surface:   #1a1a19;
+      --ink:       #ffffff;
+      --ink-2:     #c3c2b7;
+      --muted:     #898781;
+      --hairline:  #2c2c2a;
+      --border:    rgba(255,255,255,0.10);
+      --tier-regex:  #3987e5;
+      --tier-local:  #199e70;
+      --tier-haiku:  #c98500;
+      --tier-brain:  #9085e9;
+      --good:      #0ca30c;
+      --critical:  #d03b3b;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100vh; padding: 20px;
+  }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  header h1 { font-size: 20px; letter-spacing: 0.12em; }
+  header .tagline { color: var(--muted); font-size: 12px; }
+  header .status { margin-left: auto; font-size: 12px; color: var(--ink-2); }
+  header .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted); margin-right: 5px; vertical-align: 1px; }
+  header .status.on .dot { background: var(--good); }
+
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px; min-width: 0; }
+  .card h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+  /* Stat tiles */
+  .tiles { grid-column: span 12; display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .tile { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px; }
+  .tile .label { font-size: 11px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.08em; }
+  .tile .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .sub { font-size: 11px; color: var(--ink-2); }
+
+  /* Voice visualization */
+  #viz-card { grid-column: span 8; }
+  #viz { width: 100%; height: 88px; display: block; }
+  #viz-state { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+
+  /* Route tier breakdown — labels always beside the colored mark */
+  #tiers-card { grid-column: span 4; }
+  .tier-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 13px; }
+  .tier-row .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .tier-row .bar-track { flex: 1; height: 8px; border-radius: 4px; background: var(--hairline);
+    overflow: hidden; }
+  .tier-row .bar { height: 100%; border-radius: 4px; width: 0%; transition: width .3s; }
+  .tier-row .count { min-width: 3ch; text-align: right; color: var(--ink-2);
+    font-variant-numeric: tabular-nums; }
+
+  /* Console */
+  #console-card { grid-column: span 8; display: flex; flex-direction: column; }
+  #log { flex: 1; overflow-y: auto; max-height: 320px; min-height: 200px;
+    display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+  .msg { padding: 7px 10px; border-radius: 8px; max-width: 88%; font-size: 13px; }
+  .msg.you { align-self: flex-end; background: var(--hairline); }
+  .msg.jarvis { align-self: flex-start; border: 1px solid var(--border); }
+  .msg .meta { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  #composer { display: flex; gap: 8px; margin-top: 10px; }
+  #composer input { flex: 1; background: var(--page); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font: inherit; }
+  #composer button, .skill button {
+    background: var(--ink); color: var(--page); border: 0; border-radius: 6px;
+    padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+
+  /* Skills + memory */
+  #skills-card { grid-column: span 4; }
+  .skill { border-top: 1px solid var(--hairline); padding: 9px 0; }
+  .skill:first-of-type { border-top: 0; }
+  .skill .name { font-weight: 600; font-size: 13px; }
+  .skill .desc { color: var(--ink-2); font-size: 12px; }
+  .skill button { padding: 3px 10px; font-size: 11px; float: right; }
+  #reload { background: none; border: 1px solid var(--border); color: var(--ink-2);
+    border-radius: 6px; padding: 3px 10px; font-size: 11px; cursor: pointer; float: right; }
+  #memory-card { grid-column: span 12; }
+  #graph-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .node { border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+    font-size: 12px; color: var(--ink-2); }
+  .node b { color: var(--ink); font-weight: 600; }
+  .node.ghost { border-style: dashed; opacity: .7; }
+
+  @media (max-width: 900px) {
+    #viz-card, #tiers-card, #console-card, #skills-card { grid-column: span 12; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">V.A.U.L.T.</h1>
+  <span class="tagline" id="tagline">Voice-Activated Unified Logic Terminal</span>
+  <span class="status" id="brain-status"><span class="dot"></span><span id="brain-label">connecting…</span></span>
+</header>
+
+<div class="grid">
+  <div class="tiles" id="tiles">
+    <div class="tile"><div class="label">Turns</div><div class="value" id="t-turns">0</div><div class="sub">this session</div></div>
+    <div class="tile"><div class="label">Avg turn</div><div class="value" id="t-latency">–</div><div class="sub">seconds, end to end</div></div>
+    <div class="tile"><div class="label">Skills</div><div class="value" id="t-skills">0</div><div class="sub">loaded</div></div>
+    <div class="tile"><div class="label">Vault notes</div><div class="value" id="t-notes">0</div><div class="sub">long-term memory</div></div>
+    <div class="tile"><div class="label">Timers fired</div><div class="value" id="t-timers">0</div><div class="sub">announcements</div></div>
+  </div>
+
+  <div class="card" id="viz-card">
+    <h2>Voice</h2>
+    <canvas id="viz" height="88"></canvas>
+    <div id="viz-state">idle</div>
+  </div>
+
+  <div class="card" id="tiers-card">
+    <h2>Routing tiers</h2>
+    <div class="tier-row" data-tier="regex">
+      <span class="swatch" style="background:var(--tier-regex)"></span>regex
+      <span class="bar-track"><span class="bar" style="background:var(--tier-regex)"></span></span>
+      <span class="count">0</span>
+    </div>
+    <div class="tier-row" data-tier="local">
+      <span class="swatch" style="background:var(--tier-local)"></span>local model
+      <span class="bar-track"><span class="bar" style="background:var(--tier-local)"></span></span>
+      <span class="count">0</span>
+    </div>
+    <div class="tier-row" data-tier="haiku">
+      <span class="swatch" style="background:var(--tier-haiku)"></span>haiku
+      <span class="bar-track"><span class="bar" style="background:var(--tier-haiku)"></span></span>
+      <span class="count">0</span>
+    </div>
+    <div class="tier-row" data-tier="fallthrough">
+      <span class="swatch" style="background:var(--tier-brain)"></span>brain
+      <span class="bar-track"><span class="bar" style="background:var(--tier-brain)"></span></span>
+      <span class="count">0</span>
+    </div>
+  </div>
+
+  <div class="card" id="console-card">
+    <h2>Console</h2>
+    <div id="log"></div>
+    <form id="composer">
+      <input id="cmd" placeholder="Type a command — same pipeline as the mic" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </div>
+
+  <div class="card" id="skills-card">
+    <h2>Skill commands <button id="reload">Reload skills</button></h2>
+    <div id="skills"></div>
+  </div>
+
+  <div class="card" id="memory-card">
+    <h2>Memory graph</h2>
+    <div id="graph-list"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const tiers = { regex: 0, local: 0, haiku: 0, fallthrough: 0 };
+let timersFired = 0;
+
+// ---- bootstrap -------------------------------------------------------------
+async function boot() {
+  const s = await (await fetch('/api/state')).json();
+  document.title = s.title;
+  $('title').textContent = s.title;
+  $('tagline').textContent = s.tagline;
+  const st = $('brain-status');
+  st.classList.toggle('on', s.brain_online);
+  $('brain-label').textContent = s.brain_online ? 'brain online' : 'brain offline (skills only)';
+  $('t-notes').textContent = s.vault_notes;
+  renderSkills(s.skills);
+  applyMetrics(s.metrics);
+  (s.history || []).forEach(handleEvent);
+  loadGraph();
+  connect();
+}
+
+function renderSkills(skills) {
+  $('t-skills').textContent = skills.length;
+  $('skills').innerHTML = '';
+  for (const sk of skills) {
+    const div = document.createElement('div');
+    div.className = 'skill';
+    const example = (sk.examples && sk.examples[0]) || sk.name;
+    div.innerHTML = `<button>Run</button><div class="name"></div><div class="desc"></div>`;
+    div.querySelector('.name').textContent = sk.name;
+    div.querySelector('.desc').textContent = sk.description;
+    div.querySelector('button').onclick = () => send(example);
+    $('skills').appendChild(div);
+  }
+}
+
+async function loadGraph() {
+  const g = await (await fetch('/api/graph')).json();
+  const degree = {};
+  for (const l of g.links) {
+    degree[l.source] = (degree[l.source] || 0) + 1;
+    degree[l.target] = (degree[l.target] || 0) + 1;
+  }
+  $('graph-list').innerHTML = '';
+  for (const n of g.nodes) {
+    const span = document.createElement('span');
+    span.className = 'node' + (n.exists ? '' : ' ghost');
+    span.innerHTML = `<b></b> · ${degree[n.id] || 0}`;
+    span.querySelector('b').textContent = n.id;
+    span.title = n.exists ? `${degree[n.id] || 0} links` : 'linked but not yet written';
+    $('graph-list').appendChild(span);
+  }
+}
+
+// ---- live events -----------------------------------------------------------
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = e => handleEvent(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(connect, 1500);
+  setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
+}
+
+function handleEvent(ev) {
+  const d = ev.data || {};
+  switch (ev.kind) {
+    case 'input.text':      addMsg('you', d.text); break;
+    case 'reply.final':     addMsg('jarvis', d.text, lastRoute); break;
+    case 'route.decision':
+      lastRoute = `${d.target}${d.skill ? ' · ' + d.skill : ''} · ${d.tier} · ${d.latency_ms}ms`;
+      if (d.tier in tiers) { tiers[d.tier]++; renderTiers(); }
+      bumpTurns();
+      break;
+    case 'mic.level':       pushLevel(d.level, d.active ? 'listening' : 'idle'); break;
+    case 'tts.start':       setVizState('speaking'); break;
+    case 'tts.done':        setVizState('listening'); break;
+    case 'timer.fired':     timersFired++; $('t-timers').textContent = timersFired; break;
+    case 'skills.reloaded': fetch('/api/state').then(r => r.json()).then(s => renderSkills(s.skills)); break;
+    case 'memory.context':  break;
+  }
+}
+let lastRoute = '';
+
+function addMsg(who, text, meta) {
+  if (!text) return;
+  const div = document.createElement('div');
+  div.className = `msg ${who}`;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  $('log').appendChild(div);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+let turns = 0;
+function bumpTurns() { $('t-turns').textContent = ++turns; }
+
+function applyMetrics(m) {
+  turns = (m.counters && m.counters.turns) || 0;
+  $('t-turns').textContent = turns;
+  for (const t of Object.keys(tiers)) tiers[t] = (m.counters && m.counters['route.' + t]) || 0;
+  renderTiers();
+  const timing = m.timings && m.timings.turn_seconds;
+  if (timing) $('t-latency').textContent = timing.avg.toFixed(1);
+}
+
+function renderTiers() {
+  const max = Math.max(1, ...Object.values(tiers));
+  document.querySelectorAll('.tier-row').forEach(row => {
+    const t = row.dataset.tier;
+    row.querySelector('.bar').style.width = (tiers[t] / max * 100) + '%';
+    row.querySelector('.count').textContent = tiers[t];
+  });
+}
+
+// ---- voice visualization ----------------------------------------------------
+const canvas = $('viz'), ctx = canvas.getContext('2d');
+const levels = new Array(120).fill(0);
+let vizState = 'idle';
+
+function pushLevel(level, state) {
+  levels.push(Math.min(1, level * 12));
+  levels.shift();
+  if (vizState !== 'speaking') setVizState(state);
+}
+function setVizState(s) { vizState = s; $('viz-state').textContent = s; }
+
+function draw() {
+  const css = getComputedStyle(document.documentElement);
+  const color = vizState === 'speaking'
+    ? css.getPropertyValue('--tier-local') : css.getPropertyValue('--tier-regex');
+  canvas.width = canvas.clientWidth;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const mid = canvas.height / 2, w = canvas.width / levels.length;
+  ctx.fillStyle = color.trim();
+  levels.forEach((v, i) => {
+    const h = Math.max(2, v * (canvas.height - 8));
+    // 2px gap between bars; rounded data-ends
+    ctx.beginPath();
+    ctx.roundRect(i * w, mid - h / 2, Math.max(1, w - 2), h, 2);
+    ctx.fill();
+  });
+  if (vizState === 'speaking') {  // synthetic pulse while Kokoro talks
+    levels.push(0.25 + Math.random() * 0.5); levels.shift();
+  } else if (vizState === 'idle') {
+    levels.push(0.02); levels.shift();
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---- commands ---------------------------------------------------------------
+async function send(text) {
+  if (!text) return;
+  await fetch('/api/command', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+  loadGraph();          // captures/reports may have grown the vault
+}
+
+$('composer').onsubmit = e => {
+  e.preventDefault();
+  send($('cmd').value.trim());
+  $('cmd').value = '';
+};
+$('reload').onclick = () => fetch('/api/skills/reload', { method: 'POST' });
+
+boot();
+</script>
+</body>
+</html>
